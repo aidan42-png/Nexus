@@ -38,7 +38,7 @@ class LocalAiEngine {
         val active = conversation ?: error("Load a Qwen .litertlm model first.")
         withContext(Dispatchers.IO) {
             active.sendMessageAsync(prompt).collect { message ->
-                val chunk = message.text
+                val chunk = message.toString()
                 if (!chunk.isNullOrEmpty()) withContext(Dispatchers.Main) { onChunk(chunk) }
             }
         }
