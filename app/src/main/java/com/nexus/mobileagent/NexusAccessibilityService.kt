@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 class NexusAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
+        activeService = this
         isConnected = true
     }
 
@@ -17,6 +18,7 @@ class NexusAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        activeService = null
         isConnected = false
         super.onDestroy()
     }
@@ -25,6 +27,9 @@ class NexusAccessibilityService : AccessibilityService() {
         @Volatile
         var isConnected: Boolean = false
             private set
+
+        @Volatile
+        private var activeService: NexusAccessibilityService? = null
 
         fun readCurrentScreen(): String {
             val service = activeService ?: return "NEXUS accessibility service is not connected."
@@ -58,20 +63,5 @@ class NexusAccessibilityService : AccessibilityService() {
                 lines.joinToString("\n")
             }
         }
-
-        @Volatile
-        private var activeService: NexusAccessibilityService? = null
-    }
-
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        activeService = this
-        isConnected = true
-    }
-
-    override fun onDestroy() {
-        activeService = null
-        isConnected = false
-        super.onDestroy()
     }
 }
