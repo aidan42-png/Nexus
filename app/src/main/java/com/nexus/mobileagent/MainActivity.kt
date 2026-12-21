@@ -109,6 +109,8 @@ class MainActivity : Activity() {
         }, match())
         setContentView(root)
         refreshStatus()
+        val savedModel = File(filesDir, MODEL_FILE)
+        if (savedModel.exists() && savedModel.length() > 1_000_000_000L) loadModel(savedModel)
     }
 
     override fun onResume() {
