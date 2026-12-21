@@ -1,19 +1,23 @@
 # NEXUS Mobile Agent
 
-An Android-first personal AI agent prototype designed to assist with tasks on the device through Android's user-granted accessibility capabilities.
+NEXUS is an Android accessibility-based device-control prototype.
 
-## Current status
+## Included
+- Explicit user-enabled Android Accessibility Service.
+- Read visible, exposed screen text on demand.
+- Tap at entered screen pixel coordinates.
+- Swipe upward.
+- Enter text into the currently focused, editable, non-password field.
+- Back and Home system actions.
+- Quick launch for browser and Android Settings.
+- GitHub Actions builds a debug APK and uploads it as an artifact.
 
-Version 0.1.0 establishes the native Android shell and an explicitly enabled, passive Accessibility Service. This first version does not yet use AI or perform automated taps, typing, or navigation.
+## Important limits
+- This build does not contain or connect to GPT, Claude, or another AI model. ChatGPT subscriptions do not provide API access to third-party apps. Do not represent the current build as an autonomous AI agent.
+- Android restricts access to secure windows, password fields, some app content, and protected system actions.
+- Screen coordinates depend on device resolution and orientation.
+- Accessibility access is powerful. Enable it only if you trust this app and understand that it can inspect and interact with visible UI.
+- Actions are triggered by explicit taps in the NEXUS interface; there is no background autonomous execution.
 
 ## Build
-
-The project uses Gradle and Android Gradle Plugin. The GitHub Actions workflow builds a debug APK on pushes and pull requests.
-
-## Safety and privacy
-
-- Accessibility access is optional and must be enabled by the device owner.
-- The initial service is passive and does not perform actions.
-- AI provider connections are not included yet.
-- A ChatGPT subscription does not automatically provide API access to a separate app.
-- Future task execution should require clear user instructions and confirmation for sensitive actions.
+GitHub Actions runs `gradle assembleDebug` on pushes to `main`. The debug APK is published as the `nexus-mobile-agent-debug` workflow artifact.
