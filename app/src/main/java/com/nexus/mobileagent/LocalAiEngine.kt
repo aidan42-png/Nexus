@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
 /** Runs the user's local Qwen .litertlm file; no hosted model or API key is used. */
-class LocalAiEngine {
+class LocalAiEngine(private val phoneTools: NexusPhoneTools) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
 
@@ -25,7 +25,7 @@ class LocalAiEngine {
         val newEngine = Engine(config)
         try {
             newEngine.initialize()
-            val newConversation = newEngine.createConversation()
+            val conversationConfig = ConversationConfig(\n                systemInstruction = Contents.of(\n                    "You are NEXUS, a careful Android phone assistant running locally as Qwen3.5-4B. " +\n                    "Use the provided phone tools when the user asks you to inspect or operate the phone. " +\n                    "Read the screen before interacting, take one safe step at a time, and verify the result by reading the screen again. " +\n                    "Never claim an action succeeded unless its tool confirms it. Never make purchases, payments, transfers, send messages, delete data, change security/account settings, or grant permissions. " +\n                    "If a requested action is consequential or sensitive, explain the steps and ask the user to do it themselves."\n                ),\n                tools = listOf(tool(phoneTools))\n            )\n            val newConversation = newEngine.createConversation(conversationConfig)
             engine = newEngine
             conversation = newConversation
         } catch (error: Throwable) {
