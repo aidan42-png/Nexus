@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.Gravity
@@ -16,12 +17,20 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var conversation: TextView
     private lateinit var command: EditText
     private lateinit var scroll: ScrollView
+    private val localAi = LocalAiEngine()
+    private val aiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -204,5 +213,5 @@ class MainActivity : Activity() {
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
 
-    companion object { private const val SPEECH_REQUEST = 501 }
+    override fun onDestroy() {\n        localAi.close()\n        aiScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()\n        super.onDestroy()\n    }\n\n    companion object { private const val SPEECH_REQUEST = 501; private const val MODEL_REQUEST = 502 }
 }
