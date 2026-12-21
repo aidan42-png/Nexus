@@ -3,6 +3,7 @@ package com.nexus.mobileagent
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -23,14 +24,10 @@ class NexusAccessibilityService : AccessibilityService() {
     }
 
     private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long): Boolean {
-        val path = Path().apply {
-            moveTo(x1, y1)
-            lineTo(x2, y2)
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
-            .build()
-        return dispatchGesture(gesture, null, null)
+        val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
+        val description = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
+        return dispatchGesture(description, null, null)
     }
 
     companion object {
@@ -43,6 +40,57 @@ class NexusAccessibilityService : AccessibilityService() {
 
         fun swipe(x1: Float, y1: Float, x2: Float, y2: Float): Boolean =
             activeService?.gesture(x1, y1, x2, y2, 450) ?: false
+
+        fun scroll(down: Boolean): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            fun findScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null) return null
+                if (node.isScrollable) return node
+                for (i in 0 until node.childCount) {
+                    val found = findScrollable(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = findScrollable(root)
+            val action = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            val result = target?.performAction(action) ?: false
+            target?.recycle()
+            root.recycle()
+            return result || service.gesture(540f, if (down) 1450f else 500f,
+                540f, if (down) 500f else 1450f, 450)
+        }
+
+        fun clickByText(query: String): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            val targetText = query.trim()
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null) return null
+                val label = node.text?.toString().orEmpty()
+                val description = node.contentDescription?.toString().orEmpty()
+                if (node.isVisibleToUser &&
+                    (label.equals(targetText, true) || description.equals(targetText, true) ||
+                     label.contains(targetText, true) || description.contains(targetText, true))) {
+                    if (node.isClickable) return node
+                    val parent = node.parent
+                    if (parent?.isClickable == true) return parent
+                    parent?.recycle()
+                }
+                for (i in 0 until node.childCount) {
+                    val found = find(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = find(root)
+            val result = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+            target?.recycle()
+            root.recycle()
+            return result
+        }
 
         fun back(): Boolean =
             activeService?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
@@ -65,7 +113,7 @@ class NexusAccessibilityService : AccessibilityService() {
             val target = findFocused(root)
             val result = target?.performAction(
                 AccessibilityNodeInfo.ACTION_SET_TEXT,
-                android.os.Bundle().apply {
+                Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                 }
             ) ?: false
@@ -81,23 +129,24 @@ class NexusAccessibilityService : AccessibilityService() {
             val lines = mutableListOf<String>()
             var visited = 0
             fun visit(node: AccessibilityNodeInfo?) {
-                if (node == null || visited >= 120) return
+                if (node == null || visited >= 160) return
                 visited++
                 if (!node.isPassword) {
                     val label = node.text?.toString()?.trim().orEmpty()
                     val description = node.contentDescription?.toString()?.trim().orEmpty()
                     val value = if (label.isNotEmpty()) label else description
-                    if (value.isNotEmpty() && lines.size < 70 && value !in lines) lines.add(value.take(240))
+                    if (value.isNotEmpty() && lines.size < 80 && value !in lines)
+                        lines.add(value.take(240))
                 }
                 for (i in 0 until node.childCount) {
-                    if (visited >= 120) break
+                    if (visited >= 160) break
                     visit(node.getChild(i))
                 }
             }
             visit(root)
             root.recycle()
             return if (lines.isEmpty()) "The current screen did not expose readable text."
-            else lines.joinToString("\n")
+                else lines.joinToString("\n")
         }
     }
 }
