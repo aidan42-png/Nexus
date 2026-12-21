@@ -22,7 +22,6 @@ import java.net.URL
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -33,11 +32,12 @@ class MainActivity : Activity() {
     private lateinit var conversation: TextView
     private lateinit var command: EditText
     private lateinit var scroll: ScrollView
-    private val localAi = LocalAiEngine()
+    private lateinit var localAi: LocalAiEngine
     private val aiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        localAi = LocalAiEngine(NexusPhoneTools(this))
         window.statusBarColor = 0xFF10131B.toInt()
         window.navigationBarColor = 0xFF10131B.toInt()
         val root = LinearLayout(this).apply {
@@ -199,14 +199,6 @@ class MainActivity : Activity() {
         }
         refreshStatus()
     }
-
-    private fun isPhoneCommand(text: String): Boolean =
-        text == "read" || text == "read screen" || text == "read the screen" ||
-        text == "what is on my screen" || text == "back" || text == "go back" ||
-        text == "press back" || text == "home" || text == "go home" ||
-        text == "press home" || text.startsWith("scroll down") || text.startsWith("scroll up") ||
-        text.startsWith("tap ") || text.startsWith("click ") || text.startsWith("type ") ||
-        text.startsWith("enter text ") || text.startsWith("open ") || text.startsWith("launch ")
 
     private fun askQwen(prompt: String) {
         reply("NEXUS / QWEN: ")
