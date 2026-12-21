@@ -269,7 +269,7 @@ class MainActivity : Activity() {
                         connection.disconnect()
                     }
                 }
-                reply("Qwen3.5-4B downloaded. Loading the model on the phone GPU…")
+                reply("Qwen3.5-4B downloaded. Preparing the model with the compatibility CPU backend…")
                 loadModel(target)
             } catch (error: Exception) {
                 partial.delete()
@@ -300,12 +300,12 @@ class MainActivity : Activity() {
     private fun loadModel(file: File) {
         aiScope.launch {
             try {
-                reply("Loading Qwen model. First startup can take a while…")
+                reply("Loading Qwen3.5-4B on the CPU compatibility backend. Keep NEXUS open…")
                 localAi.load(file.absolutePath, cacheDir.absolutePath)
                 reply("QWEN3.5-4B IS READY. Your chat model runs locally; no paid API key or cloud AI account is used.")
                 refreshStatus()
             } catch (error: Exception) {
-                reply("Model load failed: ${error.message ?: "unknown error"}. This model needs a compatible LiteRT-LM runtime and GPU.")
+                reply("Model load failed: ${error.message ?: "unknown error"}. Check that the model file is valid and your phone has enough free memory.")
                 refreshStatus()
             }
         }
