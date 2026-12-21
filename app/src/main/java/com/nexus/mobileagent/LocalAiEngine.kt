@@ -22,7 +22,7 @@ class LocalAiEngine(private val phoneTools: NexusPhoneTools) {
         close()
         val config = EngineConfig(
             modelPath = modelPath,
-            backend = Backend.GPU(),
+            backend = Backend.CPU(),
             cacheDir = cachePath
         )
         val newEngine = Engine(config)
