@@ -1,141 +1,93 @@
 package com.nexus.mobileagent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.Gravity
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
-    private lateinit var screenText: TextView
-    private lateinit var xField: EditText
-    private lateinit var yField: EditText
-    private lateinit var commandText: EditText
+    private lateinit var conversation: TextView
+    private lateinit var command: EditText
+    private lateinit var scroll: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFF10131B.toInt()
+        window.navigationBarColor = 0xFF10131B.toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24, 28, 24, 24)
+            setPadding(20, 24, 20, 16)
             setBackgroundColor(0xFF10131B.toInt())
         }
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "NEXUS"
-            textSize = 34f
-            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 32f
             gravity = Gravity.CENTER
-        }
-        val subtitle = TextView(this).apply {
-            text = "MOBILE AGENT  •  DEVICE CONTROL"
-            textSize = 12f
+            setTextColor(0xFFFFFFFF.toInt())
+        }, match())
+        root.addView(TextView(this).apply {
+            text = "MOBILE AGENT  •  PRIVATE DEVICE COMMANDS"
+            textSize = 11f
+            gravity = Gravity.CENTER
             setTextColor(0xFF8FA7C7.toInt())
-            gravity = Gravity.CENTER
-        }
+        }, match())
         status = TextView(this).apply {
-            textSize = 14f
-            setTextColor(0xFFE0E6F0.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 16)
-        }
-        val setup = button("ENABLE ACCESSIBILITY ACCESS") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        val scan = button("READ CURRENT SCREEN") {
-            screenText.text = NexusAccessibilityService.readCurrentScreen()
-        }
-        val appsTitle = section("QUICK LAUNCH")
-        val apps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        apps.addView(button("OPEN BROWSER") {
-            val intent = packageManager.getLaunchIntentForPackage("com.android.chrome")
-                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
-            startActivity(intent)
-        }, weighted())
-        apps.addView(button("SETTINGS") {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
-        }, weighted())
-
-        val controlTitle = section("DEVICE CONTROLS")
-        val coords = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        xField = numberField("X coordinate")
-        yField = numberField("Y coordinate")
-        coords.addView(xField, weighted())
-        coords.addView(yField, weighted())
-        val tap = button("TAP AT X / Y") {
-            val x = xField.text.toString().toFloatOrNull()
-            val y = yField.text.toString().toFloatOrNull()
-            showResult(if (x != null && y != null && NexusAccessibilityService.tap(x, y))
-                "Tap gesture sent." else "Tap failed. Enable NEXUS accessibility and enter valid screen coordinates.")
-        }
-        val swipe = button("SWIPE UP") {
-            showResult(if (NexusAccessibilityService.swipe(540f, 1500f, 540f, 500f))
-                "Swipe gesture sent." else "Swipe failed. Enable NEXUS accessibility first.")
-        }
-        commandText = EditText(this).apply {
-            hint = "Text to enter into the focused field"
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF8190A5.toInt())
-            setSingleLine(false)
-            setPadding(12, 10, 12, 10)
-        }
-        val type = button("TYPE INTO FOCUSED FIELD") {
-            val value = commandText.text.toString()
-            showResult(if (value.isNotEmpty() && NexusAccessibilityService.typeText(value))
-                "Text entered." else "Could not enter text. Tap an editable field in the other app first.")
-        }
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        nav.addView(button("BACK") {
-            showResult(if (NexusAccessibilityService.back()) "Back action sent." else "Accessibility service unavailable.")
-        }, weighted())
-        nav.addView(button("HOME") {
-            showResult(if (NexusAccessibilityService.home()) "Home action sent." else "Accessibility service unavailable.")
-        }, weighted())
-
-        val resultTitle = section("SCREEN CONTENT / ACTION RESULT")
-        screenText = TextView(this).apply {
-            text = "Ready. Enable accessibility access to use device controls."
             textSize = 13f
-            setTextColor(0xFFE0E6F0.toInt())
-            setPadding(12, 12, 12, 12)
+            gravity = Gravity.CENTER
+            setTextColor(0xFFB9C7D9.toInt())
+            setPadding(0, 14, 0, 12)
+        }
+        root.addView(status, match())
+        root.addView(button("ENABLE ACCESSIBILITY") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }, match())
+
+        conversation = TextView(this).apply {
+            text = "NEXUS is ready. Try:\n• Open Chrome\n• Read the screen\n• Tap Settings\n• Scroll down\n• Type hello into the focused field\n• Go back"
+            textSize = 14f
+            setTextColor(0xFFE5EAF2.toInt())
+            setPadding(14, 16, 14, 16)
             setBackgroundColor(0xFF1B2230.toInt())
         }
-        val note = TextView(this).apply {
-            text = "NEXUS uses Android Accessibility. Actions happen only when you tap a control here. Coordinates are physical screen pixels. Text entry targets the currently focused, non-password field. Review actions before using them; this prototype has no connected AI model."
-            textSize = 11f
-            setTextColor(0xFF9AA7B8.toInt())
-            setPadding(4, 14, 4, 12)
+        scroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(conversation)
         }
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(title, match())
-            addView(subtitle, match())
-            addView(status, match())
-            addView(setup, match())
-            addView(scan, match())
-            addView(appsTitle, match())
-            addView(apps, match())
-            addView(controlTitle, match())
-            addView(coords, match())
-            addView(tap, match())
-            addView(swipe, match())
-            addView(commandText, match())
-            addView(type, match())
-            addView(nav, match())
-            addView(resultTitle, match())
-            addView(screenText, match())
-            addView(note, match())
+        command = EditText(this).apply {
+            hint = "Tell NEXUS what to do…"
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8190A5.toInt())
+            textSize = 15f
+            setSingleLine(false)
+            maxLines = 3
+            setPadding(12, 12, 12, 12)
         }
-        val scroll = ScrollView(this).apply { addView(content) }
-        setContentView(scroll)
+        root.addView(command, match())
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(button("VOICE") { listen() }, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.addView(button("RUN") { runCommand() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(actions, match())
+        root.addView(button("READ CURRENT SCREEN") {
+            reply("Screen contents:\n" + NexusAccessibilityService.readCurrentScreen())
+        }, match())
+        setContentView(root)
         refreshStatus()
     }
 
@@ -146,18 +98,101 @@ class MainActivity : Activity() {
 
     private fun refreshStatus() {
         status.text = if (NexusAccessibilityService.isConnected)
-            "ACCESSIBILITY CONNECTED" else "ACCESSIBILITY NOT ENABLED"
+            "● ACCESSIBILITY CONNECTED" else "○ ACCESSIBILITY NOT ENABLED"
     }
 
-    private fun showResult(message: String) {
-        screenText.text = message
+    private fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a command for NEXUS")
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, SPEECH_REQUEST)
+        } catch (_: Exception) {
+            reply("Voice recognition is not available on this device.")
+        }
     }
 
-    private fun section(label: String) = TextView(this).apply {
-        text = label
-        textSize = 11f
-        setTextColor(0xFF8FA7C7.toInt())
-        setPadding(2, 18, 2, 8)
+    @Deprecated("Uses the system speech recognizer activity for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SPEECH_REQUEST && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                command.setText(spoken)
+                runCommand()
+            }
+        }
+    }
+
+    private fun runCommand() {
+        val raw = command.text.toString().trim()
+        if (raw.isEmpty()) return
+        command.setText("")
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(command.windowToken, 0)
+        reply("You: $raw")
+        val text = raw.lowercase(Locale.ROOT)
+        when {
+            text == "read" || text == "read screen" || text == "read the screen" ||
+                text == "what is on my screen" ->
+                reply("NEXUS: " + NexusAccessibilityService.readCurrentScreen())
+
+            text == "back" || text == "go back" || text == "press back" ->
+                reply(actionResult(NexusAccessibilityService.back(), "Back pressed.", "Back action failed. Enable accessibility."))
+
+            text == "home" || text == "go home" || text == "press home" ->
+                reply(actionResult(NexusAccessibilityService.home(), "Home pressed.", "Home action failed. Enable accessibility."))
+
+            text.startsWith("scroll down") ->
+                reply(actionResult(NexusAccessibilityService.scroll(true), "Scrolled down.", "Could not scroll. Enable accessibility."))
+
+            text.startsWith("scroll up") ->
+                reply(actionResult(NexusAccessibilityService.scroll(false), "Scrolled up.", "Could not scroll. Enable accessibility."))
+
+            text.startsWith("tap ") || text.startsWith("click ") -> {
+                val target = raw.substringAfter(' ').trim()
+                val ok = NexusAccessibilityService.clickByText(target)
+                reply(actionResult(ok, "Tapped “$target”.", "I couldn't find a visible, clickable item named “$target”."))
+            }
+
+            text.startsWith("type ") || text.startsWith("enter text ") -> {
+                val value = if (text.startsWith("type ")) raw.substring(5).trim()
+                    else raw.substring("enter text ".length).trim()
+                val ok = value.isNotEmpty() && NexusAccessibilityService.typeText(value)
+                reply(actionResult(ok, "Entered the text.", "Couldn't type. First focus an editable field in the other app. Password fields are blocked."))
+            }
+
+            text.startsWith("open ") || text.startsWith("launch ") -> {
+                val appName = raw.substringAfter(' ').trim()
+                val ok = openApp(appName)
+                reply(actionResult(ok, "Opening $appName.", "Couldn't find an installed app named “$appName”."))
+            }
+
+            else -> reply("NEXUS: I don't know that command yet. Try: open [app], tap [visible button text], type [text], scroll down/up, read screen, back, or home.")
+        }
+    }
+
+    private fun openApp(name: String): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(intent, 0)
+        val match = matches.firstOrNull {
+            it.loadLabel(packageManager).toString().equals(name, true)
+        } ?: matches.firstOrNull {
+            it.loadLabel(packageManager).toString().contains(name, true)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        return try { startActivity(launch); true } catch (_: Exception) { false }
+    }
+
+    private fun actionResult(ok: Boolean, yes: String, no: String) =
+        if (ok) "NEXUS: $yes" else "NEXUS: $no"
+
+    private fun reply(message: String) {
+        conversation.append("\n\n$message")
+        scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
@@ -165,16 +200,9 @@ class MainActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    private fun numberField(hintText: String) = EditText(this).apply {
-        hint = hintText
-        inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        setTextColor(0xFFFFFFFF.toInt())
-        setHintTextColor(0xFF8190A5.toInt())
-    }
-
     private fun match() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
 
-    private fun weighted() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    companion object { private const val SPEECH_REQUEST = 501 }
 }
