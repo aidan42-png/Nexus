@@ -37,7 +37,7 @@ class LocalAiEngine {
         withContext(Dispatchers.IO) {
             active.sendMessageAsync(prompt).collect { message ->
                 val chunk = message.text
-                if (!chunk.isNullOrEmpty()) onChunk(chunk)
+                if (!chunk.isNullOrEmpty()) withContext(Dispatchers.Main) { onChunk(chunk) }
             }
         }
     }
