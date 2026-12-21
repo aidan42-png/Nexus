@@ -1,5 +1,6 @@
 package com.nexus.mobileagent
 
+import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -7,20 +8,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
-/**
- * Owns the optional user-imported LiteRT-LM model.
- * Model files are selected by the device owner and remain in app-private storage.
- */
+/** Runs the user's local Qwen .litertlm file; no hosted model or API key is used. */
 class LocalAiEngine {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
 
-    val isReady: Boolean
-        get() = conversation != null
+    val isReady: Boolean get() = conversation != null
 
-    suspend fun load(modelPath: String) = withContext(Dispatchers.IO) {
+    suspend fun load(modelPath: String, cachePath: String) = withContext(Dispatchers.IO) {
         close()
-        val newEngine = Engine(EngineConfig(modelPath = modelPath))
+        val config = EngineConfig(
+            modelPath = modelPath,
+            backend = Backend.GPU(),
+            cacheDir = cachePath
+        )
+        val newEngine = Engine(config)
         try {
             newEngine.initialize()
             val newConversation = newEngine.createConversation()
@@ -33,7 +35,7 @@ class LocalAiEngine {
     }
 
     suspend fun ask(prompt: String, onChunk: (String) -> Unit) {
-        val active = conversation ?: error("Import and load a .litertlm model first.")
+        val active = conversation ?: error("Load a Qwen .litertlm model first.")
         withContext(Dispatchers.IO) {
             active.sendMessageAsync(prompt).collect { message ->
                 val chunk = message.text
