@@ -326,9 +326,13 @@ class MainActivity : Activity() {
             if (!openApp(appName)) return "Stopped: couldn't find installed app $appName."
             delay(1500)
         }
-        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: couldn't identify a search field."
-        delay(250)
-        if (!NexusAccessibilityService.typeText(query)) return "Stopped: couldn't enter the query."
+        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: couldn't open the app's search control."
+        // Some apps (including YouTube) reveal the text box only after tapping
+        // the magnifying-glass button, so inspect the updated screen again.
+        delay(650)
+        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: search opened, but no editable search box was exposed."
+        delay(200)
+        if (!NexusAccessibilityService.typeText(query)) return "Stopped: search box opened but I couldn't enter the query."
         delay(250)
         if (!NexusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
         delay(1100)
