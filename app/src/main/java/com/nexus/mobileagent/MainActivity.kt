@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : Activity() {
@@ -117,8 +118,21 @@ class MainActivity : Activity() {
         }, match())
         setContentView(root)
         refreshStatus()
+        intent?.getStringExtra("nexus_voice_command")?.takeIf { it.isNotBlank() }?.let { spoken ->
+            command.setText(spoken)
+            command.postDelayed({ runCommand() }, 500)
+        }
         val savedModel = File(filesDir, MODEL_FILE)
         if (savedModel.exists() && savedModel.length() > 1_000_000_000L) loadModel(savedModel)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent?.getStringExtra("nexus_voice_command")?.takeIf { it.isNotBlank() }?.let { spoken ->
+            command.setText(spoken)
+            command.postDelayed({ runCommand() }, 500)
+        }
     }
 
     override fun onResume() {
@@ -232,10 +246,69 @@ class MainActivity : Activity() {
                 reply(actionResult(openApp(appName), "Opening $appName.", "Couldn't find installed app $appName."))
             }
 
+            text.startsWith("search ") -> handleSearchCommand(raw)
+
             localAi.isReady -> askQwen(raw)
             else -> reply("NEXUS: Qwen isn't loaded yet. Tap DOWNLOAD QWEN3.5-4B (2.75 GB), or import a compatible .litertlm model.")
         }
         refreshStatus()
+    }
+
+    private fun handleSearchCommand(raw: String) {
+        val lower = raw.lowercase(Locale.ROOT)
+        val inPattern = Regex("^search (.+?) in (.+)$", RegexOption.IGNORE_CASE)
+        val forPattern = Regex("^search (.+?) for (.+)$", RegexOption.IGNORE_CASE)
+        val inMatch = inPattern.matchEntire(raw.trim())
+        val forMatch = forPattern.matchEntire(raw.trim())
+        val appName: String?
+        val query: String
+        when {
+            inMatch != null -> {
+                query = inMatch.groupValues[1].trim()
+                appName = inMatch.groupValues[2].trim()
+            }
+            forMatch != null -> {
+                appName = forMatch.groupValues[1].trim()
+                query = forMatch.groupValues[2].trim()
+            }
+            else -> {
+                appName = null
+                query = raw.trim().removePrefix("search").trim()
+            }
+        }
+        if (query.isBlank()) {
+            reply("NEXUS: Say 'search cats in YouTube' or 'search YouTube for cats'.")
+            return
+        }
+        aiScope.launch {
+            if (!NexusAccessibilityService.isConnected) {
+                reply("NEXUS: Turn on NEXUS screen interaction in Accessibility settings before searching inside apps.")
+                return@launch
+            }
+            if (!appName.isNullOrBlank()) {
+                if (!openApp(appName)) {
+                    reply("NEXUS: Couldn't find installed app $appName.")
+                    return@launch
+                }
+                reply("NEXUS: Opened $appName. Looking for its search field…")
+                delay(1800)
+            } else {
+                reply("NEXUS: Looking for a search field on the current screen…")
+            }
+            val focused = NexusAccessibilityService.focusSearchField()
+            if (!focused) {
+                reply("NEXUS: I couldn't identify a search field on this screen. Open the app's search page and try again.")
+                return@launch
+            }
+            delay(250)
+            if (!NexusAccessibilityService.typeText(query)) {
+                reply("NEXUS: I found the search field but couldn't enter the query.")
+                return@launch
+            }
+            delay(250)
+            val submitted = NexusAccessibilityService.submitFocusedText()
+            reply(if (submitted) "NEXUS: Searched for '$query'." else "NEXUS: Entered '$query'. Press Search on the keyboard to submit.")
+        }
     }
 
     private fun askQwen(prompt: String) {
