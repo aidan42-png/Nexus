@@ -210,6 +210,8 @@ class MainActivity : Activity() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(command.windowToken, 0)
         reply("You: $raw")
+        val steps = splitMultiStepCommand(raw)
+        if (steps.size > 1) { executeMultiStepCommand(steps); return }
         val text = raw.lowercase(Locale.ROOT)
         when {
             text == "read" || text == "read screen" || text == "read the screen" ||
@@ -254,62 +256,77 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
-    private fun handleSearchCommand(raw: String) {
-        val lower = raw.lowercase(Locale.ROOT)
-        val inPattern = Regex("^search (.+?) in (.+)$", RegexOption.IGNORE_CASE)
-        val forPattern = Regex("^search (.+?) for (.+)$", RegexOption.IGNORE_CASE)
-        val inMatch = inPattern.matchEntire(raw.trim())
-        val forMatch = forPattern.matchEntire(raw.trim())
+    private fun splitMultiStepCommand(raw: String): List<String> {
+        val separator = Regex("(?i),\\s*(?:and\\s+)?|\\s+then\\s+|\\s+and\\s+(?=(?:open|launch|search|tap|click|scroll|go|press|like|subscribe|type)\\b)")
+        return raw.split(separator).map { it.trim().trimEnd('.', ' ') }.filter { it.isNotBlank() }
+    }
+
+    private fun executeMultiStepCommand(steps: List<String>) {
+        aiScope.launch {
+            reply("NEXUS: I understood ${steps.size} actions. Running them in order.")
+            for ((index, step) in steps.withIndex()) {
+                reply("Step ${index + 1}/${steps.size}: $step")
+                val lower = step.lowercase(Locale.ROOT)
+                val result = when {
+                    lower.startsWith("search ") -> executeSearchCommand(step)
+                    lower.startsWith("open ") || lower.startsWith("launch ") -> {
+                        val app = step.substringAfter(' ').trim()
+                        if (openApp(app)) { delay(1400); "Opened $app." } else "Stopped: couldn't find installed app $app."
+                    }
+                    lower == "open the first result" || lower == "open first result" || lower == "tap the first result" || lower == "click the first result" ->
+                        if (NexusAccessibilityService.clickFirstResult()) { delay(900); "Opened the first visible result." } else "Stopped: couldn't identify a first result."
+                    lower == "like it" || lower == "like the video" || lower == "tap like" ->
+                        if (NexusAccessibilityService.clickByText("Like")) "Tapped Like." else "Stopped: couldn't find Like."
+                    lower.startsWith("subscribe") ->
+                        if (NexusAccessibilityService.clickByText("Subscribe")) "Tapped Subscribe." else "Stopped: couldn't find Subscribe."
+                    lower.startsWith("tap ") || lower.startsWith("click ") -> {
+                        val target = step.substringAfter(' ').trim()
+                        if (NexusAccessibilityService.clickByText(target)) "Tapped $target." else "Stopped: couldn't find $target."
+                    }
+                    lower.startsWith("scroll down") -> if (NexusAccessibilityService.scroll(true)) "Scrolled down." else "Stopped: scroll failed."
+                    lower.startsWith("scroll up") -> if (NexusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
+                    lower == "back" || lower == "go back" || lower == "press back" -> if (NexusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
+                    lower == "home" || lower == "go home" -> if (NexusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
+                    lower.startsWith("type ") -> if (NexusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
+                    else -> "Stopped: unsupported action '$step'."
+                }
+                reply("NEXUS: $result")
+                if (result.startsWith("Stopped:")) { reply("Remaining actions were not run."); return@launch }
+                delay(450)
+            }
+            reply("NEXUS: Finished the action sequence.")
+        }
+    }
+
+    private suspend fun executeSearchCommand(raw: String): String {
+        val inMatch = Regex("^search (.+?) in (.+)$", RegexOption.IGNORE_CASE).matchEntire(raw.trim())
+        val forMatch = Regex("^search (.+?) for (.+)$", RegexOption.IGNORE_CASE).matchEntire(raw.trim())
         val appName: String?
         val query: String
         when {
-            inMatch != null -> {
-                query = inMatch.groupValues[1].trim()
-                appName = inMatch.groupValues[2].trim()
-            }
-            forMatch != null -> {
-                appName = forMatch.groupValues[1].trim()
-                query = forMatch.groupValues[2].trim()
-            }
-            else -> {
-                appName = null
-                query = raw.trim().removePrefix("search").trim()
-            }
+            inMatch != null -> { query = inMatch.groupValues[1].trim(); appName = inMatch.groupValues[2].trim() }
+            forMatch != null -> { appName = forMatch.groupValues[1].trim(); query = forMatch.groupValues[2].trim() }
+            else -> { appName = null; query = raw.trim().removePrefix("search").trim() }
         }
-        if (query.isBlank()) {
-            reply("NEXUS: Say 'search cats in YouTube' or 'search YouTube for cats'.")
-            return
+        if (query.isBlank()) return "Stopped: search query is empty."
+        if (!NexusAccessibilityService.isConnected) return "Stopped: enable NEXUS screen interaction in Accessibility settings."
+        if (!appName.isNullOrBlank()) {
+            if (!openApp(appName)) return "Stopped: couldn't find installed app $appName."
+            delay(1500)
         }
-        aiScope.launch {
-            if (!NexusAccessibilityService.isConnected) {
-                reply("NEXUS: Turn on NEXUS screen interaction in Accessibility settings before searching inside apps.")
-                return@launch
-            }
-            if (!appName.isNullOrBlank()) {
-                if (!openApp(appName)) {
-                    reply("NEXUS: Couldn't find installed app $appName.")
-                    return@launch
-                }
-                reply("NEXUS: Opened $appName. Looking for its search field…")
-                delay(1800)
-            } else {
-                reply("NEXUS: Looking for a search field on the current screen…")
-            }
-            val focused = NexusAccessibilityService.focusSearchField()
-            if (!focused) {
-                reply("NEXUS: I couldn't identify a search field on this screen. Open the app's search page and try again.")
-                return@launch
-            }
-            delay(250)
-            if (!NexusAccessibilityService.typeText(query)) {
-                reply("NEXUS: I found the search field but couldn't enter the query.")
-                return@launch
-            }
-            delay(250)
-            val submitted = NexusAccessibilityService.submitFocusedText()
-            reply(if (submitted) "NEXUS: Searched for '$query'." else "NEXUS: Entered '$query'. Press Search on the keyboard to submit.")
-        }
+        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: couldn't identify a search field."
+        delay(250)
+        if (!NexusAccessibilityService.typeText(query)) return "Stopped: couldn't enter the query."
+        delay(250)
+        if (!NexusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
+        delay(1100)
+        return "Searched for '$query'."
     }
+
+    private fun handleSearchCommand(raw: String) {
+        aiScope.launch { reply("NEXUS: " + executeSearchCommand(raw)) }
+    }
+
 
     private fun askQwen(prompt: String) {
         reply("NEXUS / QWEN: ")
