@@ -40,7 +40,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        localAi = LocalAiEngine(NexusPhoneTools(this))
+        localAi = LocalAiEngine(OptimusPhoneTools(this))
         window.statusBarColor = 0xFF10131B.toInt()
         window.navigationBarColor = 0xFF10131B.toInt()
         val root = LinearLayout(this).apply {
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFF10131B.toInt())
         }
         root.addView(TextView(this).apply {
-            text = "NEXUS"
+            text = "OPTIMUS"
             textSize = 32f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -67,11 +67,11 @@ class MainActivity : Activity() {
             setPadding(0, 10, 0, 10)
         }
         root.addView(status, match())
-        root.addView(button("ENABLE NEXUS WAKE WORD") { enableWakeWord() }, match())
-        root.addView(button("DISABLE NEXUS WAKE WORD") {
+        root.addView(button("ENABLE OPTIMUS WAKE WORD") { enableWakeWord() }, match())
+        root.addView(button("DISABLE OPTIMUS WAKE WORD") {
             getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("wake_enabled", false).apply()
-            stopService(Intent(this, NexusWakeService::class.java))
-            reply("NEXUS wake-word listening disabled.")
+            stopService(Intent(this, OptimusWakeService::class.java))
+            reply("OPTIMUS wake-word listening disabled.")
         }, match())
         root.addView(button("ENABLE PHONE CONTROL") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         }, match())
 
         conversation = TextView(this).apply {
-            text = "NEXUS is ready. Download Qwen3.5-4B or import a compatible .litertlm model. Then ask questions or give phone commands.\n\nExamples: open Chrome • read screen • tap Settings • scroll down • type hello • back"
+            text = "OPTIMUS is ready. Download Qwen3.5-4B or import a compatible .litertlm model. Then ask questions or give phone commands.\n\nExamples: open Chrome • read screen • tap Settings • scroll down • type hello • back"
             textSize = 14f
             setTextColor(0xFFE5EAF2.toInt())
             setPadding(14, 16, 14, 16)
@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         ))
 
         command = EditText(this).apply {
-            hint = "Ask Qwen or tell NEXUS what to do…"
+            hint = "Ask Qwen or tell OPTIMUS what to do…"
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF8190A5.toInt())
             textSize = 15f
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         actions.addView(button("SEND") { runCommand() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(actions, match())
         root.addView(button("READ CURRENT SCREEN") {
-            reply("Screen contents:\n" + NexusAccessibilityService.readCurrentScreen())
+            reply("Screen contents:\n" + OptimusAccessibilityService.readCurrentScreen())
         }, match())
         setContentView(root)
         refreshStatus()
@@ -141,7 +141,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val control = if (NexusAccessibilityService.isConnected) "PHONE CONTROL ON" else "PHONE CONTROL OFF"
+        val control = if (OptimusAccessibilityService.isConnected) "PHONE CONTROL ON" else "PHONE CONTROL OFF"
         val brain = if (localAi.isReady) "QWEN READY" else "QWEN NOT LOADED"
         status.text = "$control  •  $brain"
     }
@@ -157,8 +157,8 @@ class MainActivity : Activity() {
 
     private fun startWakeService() {
         try {
-            startForegroundService(Intent(this, NexusWakeService::class.java))
-            reply("NEXUS is listening in the background while your screen is on. You can leave this app and use other apps. Say Nexus followed by your command.")
+            startForegroundService(Intent(this, OptimusWakeService::class.java))
+            reply("OPTIMUS is listening in the background while your screen is on. You can leave this app and use other apps. Say Optimus followed by your command.")
         } catch (error: Exception) {
             reply("Could not start wake-word listening: " + (error.message ?: "Android permission restriction"))
         }
@@ -170,7 +170,7 @@ class MainActivity : Activity() {
             getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("wake_enabled", true).apply()
             startWakeService()
         } else if (requestCode == WAKE_PERMISSION_REQUEST) {
-            reply("Microphone permission is required for the Nexus wake word.")
+            reply("Microphone permission is required for the Optimus wake word.")
         }
     }
 
@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to NEXUS")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to OPTIMUS")
         }
         try {
             @Suppress("DEPRECATION")
@@ -207,10 +207,10 @@ class MainActivity : Activity() {
         val entered = command.text.toString().trim()
         if (entered.isEmpty()) return
         // Remove the wake word whether it came from the wake listener or the Voice button.
-        val raw = entered.replace(Regex("""(?i)^\s*nexus\b[,:;.!?\s-]*"""), "").trim()
+        val raw = entered.replace(Regex("""(?i)^\s*optimus\b[,:;.!?\s-]*"""), "").trim()
         if (raw.isEmpty()) {
             command.setText("")
-            reply("NEXUS: I'm awake. What would you like me to do?")
+            reply("OPTIMUS: I'm awake. What would you like me to do?")
             return
         }
         command.setText("")
@@ -223,30 +223,30 @@ class MainActivity : Activity() {
         when {
             text == "read" || text == "read screen" || text == "read the screen" ||
                 text == "what is on my screen" ->
-                reply("NEXUS: " + NexusAccessibilityService.readCurrentScreen())
+                reply("OPTIMUS: " + OptimusAccessibilityService.readCurrentScreen())
 
             text == "back" || text == "go back" || text == "press back" ->
-                reply(actionResult(NexusAccessibilityService.back(), "Back pressed.", "Back failed. Enable phone control."))
+                reply(actionResult(OptimusAccessibilityService.back(), "Back pressed.", "Back failed. Enable phone control."))
 
             text == "home" || text == "go home" || text == "press home" ->
-                reply(actionResult(NexusAccessibilityService.home(), "Home pressed.", "Home failed. Enable phone control."))
+                reply(actionResult(OptimusAccessibilityService.home(), "Home pressed.", "Home failed. Enable phone control."))
 
             text.startsWith("scroll down") ->
-                reply(actionResult(NexusAccessibilityService.scroll(true), "Scrolled down.", "Could not scroll."))
+                reply(actionResult(OptimusAccessibilityService.scroll(true), "Scrolled down.", "Could not scroll."))
 
             text.startsWith("scroll up") ->
-                reply(actionResult(NexusAccessibilityService.scroll(false), "Scrolled up.", "Could not scroll."))
+                reply(actionResult(OptimusAccessibilityService.scroll(false), "Scrolled up.", "Could not scroll."))
 
             text.startsWith("tap ") || text.startsWith("click ") -> {
                 val target = raw.substringAfter(' ').trim()
-                reply(actionResult(NexusAccessibilityService.clickByText(target),
+                reply(actionResult(OptimusAccessibilityService.clickByText(target),
                     "Tapped $target.", "I couldn't find a visible clickable item named $target."))
             }
 
             text.startsWith("type ") || text.startsWith("enter text ") -> {
                 val value = if (text.startsWith("type ")) raw.substring(5).trim()
                     else raw.substring("enter text ".length).trim()
-                val ok = value.isNotEmpty() && NexusAccessibilityService.typeText(value)
+                val ok = value.isNotEmpty() && OptimusAccessibilityService.typeText(value)
                 reply(actionResult(ok, "Entered the text.", "Focus a normal text field first. Password fields are blocked."))
             }
 
@@ -258,22 +258,22 @@ class MainActivity : Activity() {
             text.startsWith("search ") -> handleSearchCommand(raw)
 
             localAi.isReady -> askQwen(raw)
-            else -> reply("NEXUS: Qwen isn't loaded yet. Tap DOWNLOAD QWEN3.5-4B (2.75 GB), or import a compatible .litertlm model.")
+            else -> reply("OPTIMUS: Qwen isn't loaded yet. Tap DOWNLOAD QWEN3.5-4B (2.75 GB), or import a compatible .litertlm model.")
         }
         refreshStatus()
     }
 
     private fun splitMultiStepCommand(raw: String): List<String> {
-        val withoutWakeWord = raw.trim().replace(Regex("""(?i)^\s*nexus\b[,:;.!?\s-]*"""), "").trim()
+        val withoutWakeWord = raw.trim().replace(Regex("""(?i)^\s*optimus\b[,:;.!?\s-]*"""), "").trim()
         val separator = Regex("(?i),\\s*(?:and\\s+)?|\\s+then\\s+|\\s+and\\s+(?=(?:open|launch|search|tap|click|scroll|go|press|like|subscribe|type)\\b)")
         return withoutWakeWord.split(separator)
-            .map { it.trim().replace(Regex("""(?i)^nexus\b[,:;.!?\s-]*"""), "").trim().trimEnd('.', ' ') }
+            .map { it.trim().replace(Regex("""(?i)^optimus\b[,:;.!?\s-]*"""), "").trim().trimEnd('.', ' ') }
             .filter { it.isNotBlank() }
     }
 
     private fun executeMultiStepCommand(steps: List<String>) {
         aiScope.launch {
-            reply("NEXUS: I understood ${steps.size} actions. Running them in order.")
+            reply("OPTIMUS: I understood ${steps.size} actions. Running them in order.")
             for ((index, step) in steps.withIndex()) {
                 reply("Step ${index + 1}/${steps.size}: $step")
                 val lower = step.lowercase(Locale.ROOT)
@@ -284,27 +284,27 @@ class MainActivity : Activity() {
                         if (openApp(app)) { delay(1400); "Opened $app." } else "Stopped: couldn't find installed app $app."
                     }
                     lower == "open the first result" || lower == "open first result" || lower == "tap the first result" || lower == "click the first result" ->
-                        if (NexusAccessibilityService.clickFirstResult()) { delay(900); "Opened the first visible result." } else "Stopped: couldn't identify a first result."
+                        if (OptimusAccessibilityService.clickFirstResult()) { delay(900); "Opened the first visible result." } else "Stopped: couldn't identify a first result."
                     lower == "like it" || lower == "like the video" || lower == "tap like" ->
-                        if (NexusAccessibilityService.clickByText("Like")) "Tapped Like." else "Stopped: couldn't find Like."
+                        if (OptimusAccessibilityService.clickByText("Like")) "Tapped Like." else "Stopped: couldn't find Like."
                     lower.startsWith("subscribe") ->
-                        if (NexusAccessibilityService.clickByText("Subscribe")) "Tapped Subscribe." else "Stopped: couldn't find Subscribe."
+                        if (OptimusAccessibilityService.clickByText("Subscribe")) "Tapped Subscribe." else "Stopped: couldn't find Subscribe."
                     lower.startsWith("tap ") || lower.startsWith("click ") -> {
                         val target = step.substringAfter(' ').trim()
-                        if (NexusAccessibilityService.clickByText(target)) "Tapped $target." else "Stopped: couldn't find $target."
+                        if (OptimusAccessibilityService.clickByText(target)) "Tapped $target." else "Stopped: couldn't find $target."
                     }
-                    lower.startsWith("scroll down") -> if (NexusAccessibilityService.scroll(true)) "Scrolled down." else "Stopped: scroll failed."
-                    lower.startsWith("scroll up") -> if (NexusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
-                    lower == "back" || lower == "go back" || lower == "press back" -> if (NexusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
-                    lower == "home" || lower == "go home" -> if (NexusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
-                    lower.startsWith("type ") -> if (NexusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
+                    lower.startsWith("scroll down") -> if (OptimusAccessibilityService.scroll(true)) "Scrolled down." else "Stopped: scroll failed."
+                    lower.startsWith("scroll up") -> if (OptimusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
+                    lower == "back" || lower == "go back" || lower == "press back" -> if (OptimusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
+                    lower == "home" || lower == "go home" -> if (OptimusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
+                    lower.startsWith("type ") -> if (OptimusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
                     else -> "Stopped: unsupported action '$step'."
                 }
-                reply("NEXUS: $result")
+                reply("OPTIMUS: $result")
                 if (result.startsWith("Stopped:")) { reply("Remaining actions were not run."); return@launch }
                 delay(450)
             }
-            reply("NEXUS: Finished the action sequence.")
+            reply("OPTIMUS: Finished the action sequence.")
         }
     }
 
@@ -321,31 +321,31 @@ class MainActivity : Activity() {
             else -> { appName = null; query = raw.trim().removePrefix("search").trim() }
         }
         if (query.isBlank()) return "Stopped: search query is empty."
-        if (!NexusAccessibilityService.isConnected) return "Stopped: enable NEXUS screen interaction in Accessibility settings."
+        if (!OptimusAccessibilityService.isConnected) return "Stopped: enable OPTIMUS screen interaction in Accessibility settings."
         if (!appName.isNullOrBlank()) {
             if (!openApp(appName)) return "Stopped: couldn't find installed app $appName."
             delay(1500)
         }
-        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: couldn't open the app's search control."
+        if (!OptimusAccessibilityService.focusSearchField()) return "Stopped: couldn't open the app's search control."
         // Some apps (including YouTube) reveal the text box only after tapping
         // the magnifying-glass button, so inspect the updated screen again.
         delay(650)
-        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: search opened, but no editable search box was exposed."
+        if (!OptimusAccessibilityService.focusSearchField()) return "Stopped: search opened, but no editable search box was exposed."
         delay(200)
-        if (!NexusAccessibilityService.typeText(query)) return "Stopped: search box opened but I couldn't enter the query."
+        if (!OptimusAccessibilityService.typeText(query)) return "Stopped: search box opened but I couldn't enter the query."
         delay(250)
-        if (!NexusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
+        if (!OptimusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
         delay(1100)
         return "Searched for '$query'."
     }
 
     private fun handleSearchCommand(raw: String) {
-        aiScope.launch { reply("NEXUS: " + executeSearchCommand(raw)) }
+        aiScope.launch { reply("OPTIMUS: " + executeSearchCommand(raw)) }
     }
 
 
     private fun askQwen(prompt: String) {
-        reply("NEXUS / QWEN: ")
+        reply("OPTIMUS / QWEN: ")
         aiScope.launch {
             try {
                 localAi.ask(prompt) { chunk ->
@@ -369,7 +369,7 @@ class MainActivity : Activity() {
             reply("Not enough free app storage. Qwen3.5-4B needs about 2.75 GB plus working space.")
             return
         }
-        reply("Downloading the official LiteRT-converted Qwen3.5-4B model. The file is about 2.75 GB; keep NEXUS open and on Wi-Fi.")
+        reply("Downloading the official LiteRT-converted Qwen3.5-4B model. The file is about 2.75 GB; keep OPTIMUS open and on Wi-Fi.")
         aiScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -421,7 +421,7 @@ class MainActivity : Activity() {
     }
 
     private fun importModel(uri: Uri) {
-        reply("Copying selected model into NEXUS storage…")
+        reply("Copying selected model into OPTIMUS storage…")
         aiScope.launch {
             try {
                 val target = withContext(Dispatchers.IO) {
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
     private fun loadModel(file: File) {
         aiScope.launch {
             try {
-                reply("Loading Qwen3.5-4B on the CPU compatibility backend. Keep NEXUS open…")
+                reply("Loading Qwen3.5-4B on the CPU compatibility backend. Keep OPTIMUS open…")
                 localAi.load(file.absolutePath, cacheDir.absolutePath)
                 reply("QWEN3.5-4B IS READY. Your chat model runs locally; no paid API key or cloud AI account is used.")
                 refreshStatus()
@@ -466,7 +466,7 @@ class MainActivity : Activity() {
     }
 
     private fun actionResult(ok: Boolean, yes: String, no: String) =
-        if (ok) "NEXUS: $yes" else "NEXUS: $no"
+        if (ok) "OPTIMUS: $yes" else "OPTIMUS: $no"
 
     private fun reply(message: String) {
         conversation.append("\n\n$message")
