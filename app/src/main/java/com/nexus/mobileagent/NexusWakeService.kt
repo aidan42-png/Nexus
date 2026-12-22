@@ -180,6 +180,23 @@ class OptimusWakeService : Service() {
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // Keep the foreground wake listener alive when Android removes the app's
+        // task from Recents. The service is explicitly configured stopWithTask=false.
+        val enabled = getSharedPreferences("nexus", MODE_PRIVATE)
+            .getBoolean("wake_enabled", false)
+        if (enabled && !stopping && recognizer == null) {
+            try {
+                startForeground(801, makeListeningNotification())
+                handler.postDelayed({ if (!stopping) listen() }, 900)
+            } catch (_: Exception) {
+                // Android may still stop background microphone services under
+                // system policy; the user can re-enable listening from OPTIMUS.
+            }
+        }
+    }
+
     private fun stopListening() {
         stopping = true
         handler.removeCallbacksAndMessages(null)
