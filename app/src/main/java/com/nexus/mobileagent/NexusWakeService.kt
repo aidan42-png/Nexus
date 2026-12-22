@@ -100,14 +100,12 @@ class NexusWakeService : Service() {
                         !wakeCommand.isNullOrBlank() -> {
                             awaitingCommand = false
                             notifyWake(wakeCommand)
-                            stopListening()
-                            stopSelf()
+                            retry()
                         }
                         awaitingCommand && heard.isNotBlank() -> {
                             awaitingCommand = false
                             notifyWake(heard)
-                            stopListening()
-                            stopSelf()
+                            retry()
                         }
                         heardWakeWordAlone -> {
                             awaitingCommand = true
