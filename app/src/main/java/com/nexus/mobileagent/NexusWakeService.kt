@@ -81,13 +81,17 @@ class NexusWakeService : Service() {
                 override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
                 override fun onResults(results: android.os.Bundle?) {
                     val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                    val matched = phrases.any { phrase ->
-                        val words = phrase.lowercase(Locale.ROOT)
-                            .replace(Regex("[^a-z ]"), " ").trim().split(Regex("\\s+"))
-                        words.lastOrNull() == "nexus"
+                    val wakeCommand = phrases.firstNotNullOfOrNull { phrase ->
+                        val cleaned = phrase.lowercase(Locale.ROOT)
+                            .replace(Regex("[^a-z0-9 ]"), " ").trim()
+                        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+                        val wakeIndex = words.indexOf("nexus")
+                        if (wakeIndex >= 0 && wakeIndex <= 1) words.drop(wakeIndex + 1).joinToString(" ")
+                            .takeIf { wakeIndex == 0 || words.size > 1 }
+                        else null
                     }
-                    if (matched) {
-                        notifyWake()
+                    if (wakeCommand != null) {
+                        notifyWake(wakeCommand)
                         stopListening()
                         stopSelf()
                     } else retry()
@@ -113,9 +117,10 @@ class NexusWakeService : Service() {
         }
     }
 
-    private fun notifyWake() {
+    private fun notifyWake(command: String) {
         val open = Intent(this, MainActivity::class.java)
             .putExtra("nexus_wake_detected", true)
+            .putExtra("nexus_voice_command", command)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(this, 802, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -123,7 +128,7 @@ class NexusWakeService : Service() {
             else @Suppress("DEPRECATION") Notification.Builder(this)
         val notification = builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("NEXUS heard you")
-            .setContentText("Tap to give NEXUS a voice command.")
+            .setContentText(if (command.isBlank()) "Tap to give NEXUS a voice command." else "Tap to run: $command")
             .setContentIntent(pending).setAutoCancel(true)
             .setPriority(Notification.PRIORITY_HIGH).build()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(802, notification)
