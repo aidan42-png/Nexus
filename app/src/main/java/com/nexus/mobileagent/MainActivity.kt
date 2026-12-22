@@ -158,7 +158,7 @@ class MainActivity : Activity() {
     private fun startWakeService() {
         try {
             startForegroundService(Intent(this, NexusWakeService::class.java))
-            reply("NEXUS wake-word listening enabled while the screen is on. Say Nexus, then tap the notification to speak.")
+            reply("NEXUS is listening in the background while your screen is on. You can leave this app and use other apps. Say Nexus followed by your command.")
         } catch (error: Exception) {
             reply("Could not start wake-word listening: " + (error.message ?: "Android permission restriction"))
         }
