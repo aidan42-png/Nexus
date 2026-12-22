@@ -40,7 +40,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        localAi = LocalAiEngine(OptimusPhoneTools(this))
+        localAi = LocalAiEngine(NexusPhoneTools(this))
         window.statusBarColor = 0xFF10131B.toInt()
         window.navigationBarColor = 0xFF10131B.toInt()
         val root = LinearLayout(this).apply {
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         actions.addView(button("SEND") { runCommand() }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(actions, match())
         root.addView(button("READ CURRENT SCREEN") {
-            reply("Screen contents:\n" + OptimusAccessibilityService.readCurrentScreen())
+            reply("Screen contents:\n" + NexusAccessibilityService.readCurrentScreen())
         }, match())
         setContentView(root)
         refreshStatus()
@@ -141,7 +141,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val control = if (OptimusAccessibilityService.isConnected) "PHONE CONTROL ON" else "PHONE CONTROL OFF"
+        val control = if (NexusAccessibilityService.isConnected) "PHONE CONTROL ON" else "PHONE CONTROL OFF"
         val brain = if (localAi.isReady) "QWEN READY" else "QWEN NOT LOADED"
         status.text = "$control  •  $brain"
     }
@@ -223,30 +223,30 @@ class MainActivity : Activity() {
         when {
             text == "read" || text == "read screen" || text == "read the screen" ||
                 text == "what is on my screen" ->
-                reply("OPTIMUS: " + OptimusAccessibilityService.readCurrentScreen())
+                reply("OPTIMUS: " + NexusAccessibilityService.readCurrentScreen())
 
             text == "back" || text == "go back" || text == "press back" ->
-                reply(actionResult(OptimusAccessibilityService.back(), "Back pressed.", "Back failed. Enable phone control."))
+                reply(actionResult(NexusAccessibilityService.back(), "Back pressed.", "Back failed. Enable phone control."))
 
             text == "home" || text == "go home" || text == "press home" ->
-                reply(actionResult(OptimusAccessibilityService.home(), "Home pressed.", "Home failed. Enable phone control."))
+                reply(actionResult(NexusAccessibilityService.home(), "Home pressed.", "Home failed. Enable phone control."))
 
             text.startsWith("scroll down") ->
-                reply(actionResult(OptimusAccessibilityService.scroll(true), "Scrolled down.", "Could not scroll."))
+                reply(actionResult(NexusAccessibilityService.scroll(true), "Scrolled down.", "Could not scroll."))
 
             text.startsWith("scroll up") ->
-                reply(actionResult(OptimusAccessibilityService.scroll(false), "Scrolled up.", "Could not scroll."))
+                reply(actionResult(NexusAccessibilityService.scroll(false), "Scrolled up.", "Could not scroll."))
 
             text.startsWith("tap ") || text.startsWith("click ") -> {
                 val target = raw.substringAfter(' ').trim()
-                reply(actionResult(OptimusAccessibilityService.clickByText(target),
+                reply(actionResult(NexusAccessibilityService.clickByText(target),
                     "Tapped $target.", "I couldn't find a visible clickable item named $target."))
             }
 
             text.startsWith("type ") || text.startsWith("enter text ") -> {
                 val value = if (text.startsWith("type ")) raw.substring(5).trim()
                     else raw.substring("enter text ".length).trim()
-                val ok = value.isNotEmpty() && OptimusAccessibilityService.typeText(value)
+                val ok = value.isNotEmpty() && NexusAccessibilityService.typeText(value)
                 reply(actionResult(ok, "Entered the text.", "Focus a normal text field first. Password fields are blocked."))
             }
 
@@ -284,20 +284,20 @@ class MainActivity : Activity() {
                         if (openApp(app)) { delay(1400); "Opened $app." } else "Stopped: couldn't find installed app $app."
                     }
                     lower == "open the first result" || lower == "open first result" || lower == "tap the first result" || lower == "click the first result" ->
-                        if (OptimusAccessibilityService.clickFirstResult()) { delay(900); "Opened the first visible result." } else "Stopped: couldn't identify a first result."
+                        if (NexusAccessibilityService.clickFirstResult()) { delay(900); "Opened the first visible result." } else "Stopped: couldn't identify a first result."
                     lower == "like it" || lower == "like the video" || lower == "tap like" ->
-                        if (OptimusAccessibilityService.clickByText("Like")) "Tapped Like." else "Stopped: couldn't find Like."
+                        if (NexusAccessibilityService.clickByText("Like")) "Tapped Like." else "Stopped: couldn't find Like."
                     lower.startsWith("subscribe") ->
-                        if (OptimusAccessibilityService.clickByText("Subscribe")) "Tapped Subscribe." else "Stopped: couldn't find Subscribe."
+                        if (NexusAccessibilityService.clickByText("Subscribe")) "Tapped Subscribe." else "Stopped: couldn't find Subscribe."
                     lower.startsWith("tap ") || lower.startsWith("click ") -> {
                         val target = step.substringAfter(' ').trim()
-                        if (OptimusAccessibilityService.clickByText(target)) "Tapped $target." else "Stopped: couldn't find $target."
+                        if (NexusAccessibilityService.clickByText(target)) "Tapped $target." else "Stopped: couldn't find $target."
                     }
-                    lower.startsWith("scroll down") -> if (OptimusAccessibilityService.scroll(true)) "Scrolled down." else "Stopped: scroll failed."
-                    lower.startsWith("scroll up") -> if (OptimusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
-                    lower == "back" || lower == "go back" || lower == "press back" -> if (OptimusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
-                    lower == "home" || lower == "go home" -> if (OptimusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
-                    lower.startsWith("type ") -> if (OptimusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
+                    lower.startsWith("scroll down") -> if (NexusAccessibilityService.scroll(true)) "Scrolled down." else "Stopped: scroll failed."
+                    lower.startsWith("scroll up") -> if (NexusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
+                    lower == "back" || lower == "go back" || lower == "press back" -> if (NexusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
+                    lower == "home" || lower == "go home" -> if (NexusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
+                    lower.startsWith("type ") -> if (NexusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
                     else -> "Stopped: unsupported action '$step'."
                 }
                 reply("OPTIMUS: $result")
@@ -321,20 +321,20 @@ class MainActivity : Activity() {
             else -> { appName = null; query = raw.trim().removePrefix("search").trim() }
         }
         if (query.isBlank()) return "Stopped: search query is empty."
-        if (!OptimusAccessibilityService.isConnected) return "Stopped: enable OPTIMUS screen interaction in Accessibility settings."
+        if (!NexusAccessibilityService.isConnected) return "Stopped: enable OPTIMUS screen interaction in Accessibility settings."
         if (!appName.isNullOrBlank()) {
             if (!openApp(appName)) return "Stopped: couldn't find installed app $appName."
             delay(1500)
         }
-        if (!OptimusAccessibilityService.focusSearchField()) return "Stopped: couldn't open the app's search control."
+        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: couldn't open the app's search control."
         // Some apps (including YouTube) reveal the text box only after tapping
         // the magnifying-glass button, so inspect the updated screen again.
         delay(650)
-        if (!OptimusAccessibilityService.focusSearchField()) return "Stopped: search opened, but no editable search box was exposed."
+        if (!NexusAccessibilityService.focusSearchField()) return "Stopped: search opened, but no editable search box was exposed."
         delay(200)
-        if (!OptimusAccessibilityService.typeText(query)) return "Stopped: search box opened but I couldn't enter the query."
+        if (!NexusAccessibilityService.typeText(query)) return "Stopped: search box opened but I couldn't enter the query."
         delay(250)
-        if (!OptimusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
+        if (!NexusAccessibilityService.submitFocusedText()) return "Stopped: query entered but Android did not submit it."
         delay(1100)
         return "Searched for '$query'."
     }
