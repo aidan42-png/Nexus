@@ -92,6 +92,30 @@ class NexusAccessibilityService : AccessibilityService() {
             return result
         }
 
+        fun clickFirstResult(): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            val excluded = listOf("home", "shorts", "subscriptions", "library", "search", "menu", "back", "like", "share", "settings")
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null || !node.isVisibleToUser) return null
+                val label = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
+                val looksLikeResult = label.length >= 8 &&
+                    excluded.none { label.equals(it, true) } &&
+                    !node.isPassword
+                if (node.isClickable && looksLikeResult) return node
+                for (i in 0 until node.childCount) {
+                    val found = find(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = find(root)
+            val result = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+            target?.recycle()
+            root.recycle()
+            return result
+        }
+
         fun back(): Boolean =
             activeService?.performGlobalAction(GLOBAL_ACTION_BACK) ?: false
 
