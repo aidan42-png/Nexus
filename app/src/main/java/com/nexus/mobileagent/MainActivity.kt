@@ -278,7 +278,7 @@ class MainActivity : Activity() {
 
     private fun splitMultiStepCommand(raw: String): List<String> {
         val withoutWakeWord = raw.trim().replace(Regex("""(?i)^\s*optimus\b[,:;.!?\s-]*"""), "").trim()
-        val separator = Regex("(?i),\\s*(?:and\\s+)?|\\s+then\\s+|\\s+and\\s+(?=(?:open|launch|search|tap|click|scroll|go|press|like|subscribe|type)\\b)")
+        val separator = Regex("(?i),\\s*(?:and\\s+)?|\\s+then\\s+|\\s+and\\s+(?=(?:open|launch|start|switch|search|tap|click|scroll|go|press|like|subscribe|type)\\b)")
         return withoutWakeWord.split(separator)
             .map { it.trim().replace(Regex("""(?i)^optimus\b[,:;.!?\s-]*"""), "").trim().trimEnd('.', ' ') }
             .filter { it.isNotBlank() }
