@@ -219,6 +219,7 @@ class MainActivity : Activity() {
         reply("You: $raw")
         val steps = splitMultiStepCommand(raw)
         if (steps.size > 1) { executeMultiStepCommand(steps); return }
+        try {
         val text = raw.lowercase(Locale.ROOT)
         when {
             text == "read" || text == "read screen" || text == "read the screen" ||
@@ -258,9 +259,10 @@ class MainActivity : Activity() {
                 reply(actionResult(ok, "Entered the text.", "I couldn't find a focused editable text field. Say 'read screen' to inspect available fields. Password fields are blocked."))
             }
 
-            text.startsWith("open ") || text.startsWith("launch ") -> {
-                val appName = raw.substringAfter(' ').trim()
-                reply(actionResult(openApp(appName), "Opening $appName.", "Couldn't find installed app $appName."))
+            isOpenAppCommand(text) -> {
+                val appName = extractAppName(raw)
+                val opened = openApp(appName)
+                reply(actionResult(opened, "Opening $appName.", "Couldn't find installed app $appName."))
             }
 
             text.startsWith("search ") -> handleSearchCommand(raw)
@@ -269,6 +271,9 @@ class MainActivity : Activity() {
             else -> reply("OPTIMUS: Qwen isn't loaded yet. Tap DOWNLOAD QWEN3.5-4B (2.75 GB), or import a compatible .litertlm model.")
         }
         refreshStatus()
+        } catch (error: Throwable) {
+            reply("OPTIMUS recovered from a command error: \${error.message ?: error.javaClass.simpleName}. You can try that command again.")
+        }
     }
 
     private fun splitMultiStepCommand(raw: String): List<String> {
@@ -287,8 +292,8 @@ class MainActivity : Activity() {
                 val lower = step.lowercase(Locale.ROOT)
                 val result = when {
                     lower.startsWith("search ") -> executeSearchCommand(step)
-                    lower.startsWith("open ") || lower.startsWith("launch ") -> {
-                        val app = step.substringAfter(' ').trim()
+                    isOpenAppCommand(lower) -> {
+                        val app = extractAppName(step)
                         if (openApp(app)) { delay(1400); "Opened $app." } else "Stopped: couldn't find installed app $app."
                     }
                     lower == "open the first result" || lower == "open first result" || lower == "tap the first result" || lower == "click the first result" ->
@@ -468,16 +473,37 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun normalizeAppName(value: String): String =
+        value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "").removeSuffix("app")
+
+    private fun isOpenAppCommand(text: String): Boolean =
+        Regex("(?i)^(?:please\\s+)?(?:open|launch|start|switch to|go to)(?:\\s+up)?\\s+.+$").matches(text.trim())
+
+    private fun extractAppName(raw: String): String =
+        raw.trim().replace(Regex("(?i)^(?:please\\s+)?(?:open|launch|start|switch to|go to)(?:\\s+up)?\\s+"), "")
+            .trim().removeSuffix(" app").removeSuffix(" application").trim()
+
     private fun openApp(name: String): Boolean {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val matches = packageManager.queryIntentActivities(intent, 0)
-        val match = matches.firstOrNull {
-            it.loadLabel(packageManager).toString().equals(name, true)
-        } ?: matches.firstOrNull {
-            it.loadLabel(packageManager).toString().contains(name, true)
-        } ?: return false
-        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
-        return try { startActivity(launch); true } catch (_: Exception) { false }
+        val wanted = normalizeAppName(name)
+        if (wanted.isBlank()) return false
+        val aliases = when (wanted) {
+            "chatgpt", "chatgptopenai", "openai" -> setOf("chatgpt", "openai")
+            "googlechrome" -> setOf("chrome", "googlechrome")
+            else -> setOf(wanted)
+        }
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val matches = packageManager.queryIntentActivities(intent, 0)
+            val match = matches.firstOrNull {
+                normalizeAppName(it.loadLabel(packageManager).toString()) in aliases
+            } ?: matches.firstOrNull {
+                val label = normalizeAppName(it.loadLabel(packageManager).toString())
+                aliases.any { alias -> label.contains(alias) || alias.contains(label) }
+            } ?: return false
+            val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) { false }
     }
 
     private fun actionResult(ok: Boolean, yes: String, no: String) =
@@ -498,8 +524,8 @@ class MainActivity : Activity() {
     )
 
     override fun onDestroy() {
-        localAi.close()
         aiScope.cancel()
+        try { localAi.close() } catch (_: Exception) { }
         super.onDestroy()
     }
 
