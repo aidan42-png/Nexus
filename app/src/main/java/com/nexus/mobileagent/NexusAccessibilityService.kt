@@ -98,6 +98,53 @@ class NexusAccessibilityService : AccessibilityService() {
         fun home(): Boolean =
             activeService?.performGlobalAction(GLOBAL_ACTION_HOME) ?: false
 
+        fun focusSearchField(): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null) return null
+                val searchableText = listOf(
+                    node.text?.toString().orEmpty(),
+                    node.contentDescription?.toString().orEmpty(),
+                    node.hintText?.toString().orEmpty(),
+                    node.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase()
+                if (node.isVisibleToUser && node.isEditable && !node.isPassword &&
+                    (searchableText.contains("search") || searchableText.contains("query"))) return node
+                for (i in 0 until node.childCount) {
+                    val found = find(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = find(root)
+            val clicked = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+            val focused = target?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ?: false
+            target?.recycle()
+            root.recycle()
+            return clicked || focused
+        }
+
+        fun submitFocusedText(): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null) return null
+                if (node.isFocused && node.isEditable && !node.isPassword) return node
+                for (i in 0 until node.childCount) {
+                    val found = find(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = find(root)
+            val result = target?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                ?: false
+            target?.recycle()
+            root.recycle()
+            return result
+        }
+
         fun typeText(value: String): Boolean {
             val service = activeService ?: return false
             val root = service.rootInActiveWindow ?: return false
