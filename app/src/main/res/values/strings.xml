@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NEXUS Mobile Agent</string>
-    <string name="accessibility_description">Allows NEXUS to inspect supported screen content and perform actions you explicitly request.</string>
+    <string name="app_name">OPTIMUS Mobile Agent</string>
+    <string name="accessibility_description">Allows OPTIMUS to inspect supported screen content and perform actions you explicitly request.</string>
 </resources>
