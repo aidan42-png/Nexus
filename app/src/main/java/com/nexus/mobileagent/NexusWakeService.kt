@@ -19,7 +19,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import java.util.Locale
 
-class NexusWakeService : Service() {
+class OptimusWakeService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var stopping = false
@@ -43,7 +43,7 @@ class NexusWakeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "STOP_NEXUS_WAKE") {
+        if (intent?.action == "STOP_OPTIMUS_WAKE") {
             stopListening()
             stopSelf()
             return START_NOT_STICKY
@@ -86,7 +86,7 @@ class NexusWakeService : Service() {
                         val cleaned = phrase.lowercase(Locale.ROOT)
                             .replace(Regex("[^a-z0-9 ]"), " ").trim()
                         val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
-                        val wakeIndex = words.indexOf("nexus")
+                        val wakeIndex = words.indexOf("optimus")
                         if (wakeIndex >= 0 && wakeIndex <= 1) words.drop(wakeIndex + 1).joinToString(" ")
                             .takeIf { wakeIndex == 0 || words.size > 1 }
                         else null
@@ -94,7 +94,7 @@ class NexusWakeService : Service() {
                     val heard = phrases.firstOrNull()?.trim().orEmpty()
                     val heardWakeWordAlone = phrases.any { phrase ->
                         phrase.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), " ")
-                            .trim().split(Regex("\\s+")).firstOrNull() == "nexus"
+                            .trim().split(Regex("\\s+")).firstOrNull() == "optimus"
                     }
                     when {
                         !wakeCommand.isNullOrBlank() -> {
@@ -136,7 +136,7 @@ class NexusWakeService : Service() {
     }
 
     private fun notifyWake(command: String) {
-        // Try to bring NEXUS directly to the foreground and execute the words
+        // Try to bring OPTIMUS directly to the foreground and execute the words
         // captured after the wake phrase. Android may block background launches;
         // in that case retain a notification as a system-approved fallback.
         val open = Intent(this, MainActivity::class.java)
@@ -151,7 +151,7 @@ class NexusWakeService : Service() {
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "nexus_wake_alerts")
                 else @Suppress("DEPRECATION") Notification.Builder(this)
             val notification = builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("NEXUS heard you")
+                .setContentTitle("OPTIMUS heard you")
                 .setContentText("Tap to run: $command")
                 .setContentIntent(pending).setAutoCancel(true)
                 .setPriority(Notification.PRIORITY_HIGH).build()
@@ -161,12 +161,12 @@ class NexusWakeService : Service() {
 
     private fun makeListeningNotification(): Notification {
         val stop = PendingIntent.getService(this, 803,
-            Intent(this, NexusWakeService::class.java).setAction("STOP_NEXUS_WAKE"),
+            Intent(this, OptimusWakeService::class.java).setAction("STOP_OPTIMUS_WAKE"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "nexus_wake_listener")
             else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("NEXUS is listening")
+            .setContentTitle("OPTIMUS is listening")
             .setContentText("Wake-word listening while the screen is on.")
             .addAction(android.R.drawable.ic_media_pause, "Stop", stop)
             .setOngoing(true).build()
@@ -175,8 +175,8 @@ class NexusWakeService : Service() {
     private fun createChannels() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(NotificationChannel("nexus_wake_listener", "NEXUS listening", NotificationManager.IMPORTANCE_LOW))
-            manager.createNotificationChannel(NotificationChannel("nexus_wake_alerts", "NEXUS wake alerts", NotificationManager.IMPORTANCE_HIGH))
+            manager.createNotificationChannel(NotificationChannel("nexus_wake_listener", "OPTIMUS listening", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel("nexus_wake_alerts", "OPTIMUS wake alerts", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 
