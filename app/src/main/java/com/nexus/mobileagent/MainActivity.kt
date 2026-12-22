@@ -1,8 +1,10 @@
 package com.nexus.mobileagent
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -64,6 +66,12 @@ class MainActivity : Activity() {
             setPadding(0, 10, 0, 10)
         }
         root.addView(status, match())
+        root.addView(button("ENABLE NEXUS WAKE WORD") { enableWakeWord() }, match())
+        root.addView(button("DISABLE NEXUS WAKE WORD") {
+            getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("wake_enabled", false).apply()
+            stopService(Intent(this, NexusWakeService::class.java))
+            reply("NEXUS wake-word listening disabled.")
+        }, match())
         root.addView(button("ENABLE PHONE CONTROL") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, match())
@@ -122,6 +130,34 @@ class MainActivity : Activity() {
         val control = if (NexusAccessibilityService.isConnected) "PHONE CONTROL ON" else "PHONE CONTROL OFF"
         val brain = if (localAi.isReady) "QWEN READY" else "QWEN NOT LOADED"
         status.text = "$control  •  $brain"
+    }
+
+    private fun enableWakeWord() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), WAKE_PERMISSION_REQUEST)
+            return
+        }
+        getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("wake_enabled", true).apply()
+        startWakeService()
+    }
+
+    private fun startWakeService() {
+        try {
+            startForegroundService(Intent(this, NexusWakeService::class.java))
+            reply("NEXUS wake-word listening enabled while the screen is on. Say Nexus, then tap the notification to speak.")
+        } catch (error: Exception) {
+            reply("Could not start wake-word listening: " + (error.message ?: "Android permission restriction"))
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == WAKE_PERMISSION_REQUEST && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("wake_enabled", true).apply()
+            startWakeService()
+        } else if (requestCode == WAKE_PERMISSION_REQUEST) {
+            reply("Microphone permission is required for the Nexus wake word.")
+        }
     }
 
     private fun listen() {
@@ -347,6 +383,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val WAKE_PERMISSION_REQUEST = 503
         private const val SPEECH_REQUEST = 501
         private const val MODEL_REQUEST = 502
         private const val MODEL_FILE = "Qwen3.5-4B_mixed_int4.litertlm"
