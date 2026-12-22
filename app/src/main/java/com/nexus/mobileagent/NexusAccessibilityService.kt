@@ -125,28 +125,52 @@ class NexusAccessibilityService : AccessibilityService() {
         fun focusSearchField(): Boolean {
             val service = activeService ?: return false
             val root = service.rootInActiveWindow ?: return false
-            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-                if (node == null) return null
-                val searchableText = listOf(
+            fun findEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null || !node.isVisibleToUser) return null
+                if (node.isEditable && !node.isPassword && node.isEnabled) return node
+                for (i in 0 until node.childCount) {
+                    val found = findEditable(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            fun findSearchButton(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null || !node.isVisibleToUser) return null
+                val labels = listOf(
                     node.text?.toString().orEmpty(),
                     node.contentDescription?.toString().orEmpty(),
                     node.hintText?.toString().orEmpty(),
                     node.viewIdResourceName.orEmpty()
                 ).joinToString(" ").lowercase()
-                if (node.isVisibleToUser && node.isEditable && !node.isPassword &&
-                    (searchableText.contains("search") || searchableText.contains("query"))) return node
+                val isSearchControl = labels.contains("search") || labels.contains("find")
+                if (isSearchControl && node.isEnabled && !node.isEditable) {
+                    if (node.isClickable) return node
+                    val parent = node.parent
+                    if (parent?.isClickable == true) return parent
+                    parent?.recycle()
+                }
                 for (i in 0 until node.childCount) {
-                    val found = find(node.getChild(i))
+                    val found = findSearchButton(node.getChild(i))
                     if (found != null) return found
                 }
                 return null
             }
-            val target = find(root)
-            val clicked = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
-            val focused = target?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ?: false
-            target?.recycle()
+
+            // Apps such as YouTube show a magnifying-glass button first and only
+            // create the editable search box after that button is opened.
+            val editable = findEditable(root)
+            if (editable != null) {
+                val clicked = editable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                val focused = editable.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                editable.recycle()
+                root.recycle()
+                return clicked || focused
+            }
+            val searchButton = findSearchButton(root)
+            val opened = searchButton?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+            searchButton?.recycle()
             root.recycle()
-            return clicked || focused
+            return opened
         }
 
         fun submitFocusedText(): Boolean {
