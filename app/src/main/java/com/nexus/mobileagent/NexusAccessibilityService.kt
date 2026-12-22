@@ -193,12 +193,22 @@ class NexusAccessibilityService : AccessibilityService() {
             return result
         }
 
+        private fun setNodeText(target: AccessibilityNodeInfo?, value: String): Boolean {
+            if (target == null || target.isPassword || !target.isEditable || !target.isEnabled) return false
+            return target.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                }
+            )
+        }
+
         fun typeText(value: String): Boolean {
             val service = activeService ?: return false
             val root = service.rootInActiveWindow ?: return false
             fun findFocused(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                 if (node == null) return null
-                if (node.isFocused && node.isEditable && !node.isPassword) return node
+                if (node.isVisibleToUser && node.isFocused && node.isEditable && !node.isPassword) return node
                 for (i in 0 until node.childCount) {
                     val found = findFocused(node.getChild(i))
                     if (found != null) return found
@@ -206,12 +216,33 @@ class NexusAccessibilityService : AccessibilityService() {
                 return null
             }
             val target = findFocused(root)
-            val result = target?.performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            val result = setNodeText(target, value)
+            target?.recycle()
+            root.recycle()
+            return result
+        }
+
+        fun typeTextInto(fieldLabel: String?, value: String): Boolean {
+            val service = activeService ?: return false
+            val root = service.rootInActiveWindow ?: return false
+            val wanted = fieldLabel?.trim()?.lowercase().orEmpty()
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null || !node.isVisibleToUser) return null
+                if (node.isEditable && !node.isPassword && node.isEnabled) {
+                    val labels = listOf(node.text?.toString().orEmpty(), node.hintText?.toString().orEmpty(),
+                        node.contentDescription?.toString().orEmpty(), node.viewIdResourceName.orEmpty())
+                        .joinToString(" ").lowercase()
+                    if (wanted.isEmpty() && node.isFocused) return node
+                    if (wanted.isNotEmpty() && labels.contains(wanted)) return node
                 }
-            ) ?: false
+                for (i in 0 until node.childCount) {
+                    val found = find(node.getChild(i))
+                    if (found != null) return found
+                }
+                return null
+            }
+            val target = find(root)
+            val result = setNodeText(target, value)
             target?.recycle()
             root.recycle()
             return result
@@ -229,9 +260,12 @@ class NexusAccessibilityService : AccessibilityService() {
                 if (!node.isPassword) {
                     val label = node.text?.toString()?.trim().orEmpty()
                     val description = node.contentDescription?.toString()?.trim().orEmpty()
-                    val value = if (label.isNotEmpty()) label else description
+                    val hint = node.hintText?.toString()?.trim().orEmpty()
+                    val value = if (label.isNotEmpty()) label else if (description.isNotEmpty()) description else hint
                     if (value.isNotEmpty() && lines.size < 80 && value !in lines)
-                        lines.add(value.take(240))
+                        lines.add((if (node.isEditable) "Text field: " else "") + value.take(240))
+                    else if (node.isEditable && lines.size < 80)
+                        lines.add("Editable text field" + if (hint.isNotEmpty()) ": $hint" else "")
                 }
                 for (i in 0 until node.childCount) {
                     if (visited >= 160) break
