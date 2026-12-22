@@ -53,12 +53,21 @@ class NexusPhoneTools(private val context: Context) : ToolSet {
     fun openInstalledApp(
         @ToolParam(description = "Installed app name, for example Chrome or Settings") appName: String
     ): String {
+        fun normalize(value: String) = value.lowercase()
+            .replace(Regex("[^a-z0-9]"), "").removeSuffix("app")
+        val wanted = normalize(appName)
+        val aliases = when (wanted) {
+            "chatgpt", "chatgptopenai", "openai" -> setOf("chatgpt", "openai")
+            "googlechrome" -> setOf("chrome", "googlechrome")
+            else -> setOf(wanted)
+        }
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = context.packageManager.queryIntentActivities(launcher, 0)
         val match = matches.firstOrNull {
-            it.loadLabel(context.packageManager).toString().equals(appName, true)
+            normalize(it.loadLabel(context.packageManager).toString()) in aliases
         } ?: matches.firstOrNull {
-            it.loadLabel(context.packageManager).toString().contains(appName, true)
+            val label = normalize(it.loadLabel(context.packageManager).toString())
+            aliases.any { alias -> label.contains(alias) || alias.contains(label) }
         } ?: return "No installed app matched $appName."
         val launch = context.packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
             ?: return "App cannot be launched."
