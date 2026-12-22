@@ -23,6 +23,7 @@ class NexusWakeService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var stopping = false
+    private var awaitingCommand = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -90,11 +91,30 @@ class NexusWakeService : Service() {
                             .takeIf { wakeIndex == 0 || words.size > 1 }
                         else null
                     }
-                    if (!wakeCommand.isNullOrBlank()) {
-                        notifyWake(wakeCommand)
-                        stopListening()
-                        stopSelf()
-                    } else retry()
+                    val heard = phrases.firstOrNull()?.trim().orEmpty()
+                    val heardWakeWordAlone = phrases.any { phrase ->
+                        phrase.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), " ")
+                            .trim().split(Regex("\\s+")).firstOrNull() == "nexus"
+                    }
+                    when {
+                        !wakeCommand.isNullOrBlank() -> {
+                            awaitingCommand = false
+                            notifyWake(wakeCommand)
+                            stopListening()
+                            stopSelf()
+                        }
+                        awaitingCommand && heard.isNotBlank() -> {
+                            awaitingCommand = false
+                            notifyWake(heard)
+                            stopListening()
+                            stopSelf()
+                        }
+                        heardWakeWordAlone -> {
+                            awaitingCommand = true
+                            retry()
+                        }
+                        else -> retry()
+                    }
                 }
                 override fun onError(error: Int) { retry() }
             })
