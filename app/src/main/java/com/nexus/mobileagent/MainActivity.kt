@@ -243,11 +243,19 @@ class MainActivity : Activity() {
                     "Tapped $target.", "I couldn't find a visible clickable item named $target."))
             }
 
+            Regex("(?i)^type (.+) into (?:the )?(.+)$").matches(raw) -> {
+                val match = Regex("(?i)^type (.+) into (?:the )?(.+)$").matchEntire(raw)!!
+                val value = match.groupValues[1].trim().trim('"', '\'')
+                val field = match.groupValues[2].trim()
+                val ok = value.isNotEmpty() && NexusAccessibilityService.typeTextInto(field, value)
+                reply(actionResult(ok, "Entered text into $field.", "I couldn't identify an editable field named $field. Say 'read screen' to see the fields OPTIMUS can access."))
+            }
+
             text.startsWith("type ") || text.startsWith("enter text ") -> {
                 val value = if (text.startsWith("type ")) raw.substring(5).trim()
                     else raw.substring("enter text ".length).trim()
                 val ok = value.isNotEmpty() && NexusAccessibilityService.typeText(value)
-                reply(actionResult(ok, "Entered the text.", "Focus a normal text field first. Password fields are blocked."))
+                reply(actionResult(ok, "Entered the text.", "I couldn't find a focused editable text field. Say 'read screen' to inspect available fields. Password fields are blocked."))
             }
 
             text.startsWith("open ") || text.startsWith("launch ") -> {
@@ -297,6 +305,13 @@ class MainActivity : Activity() {
                     lower.startsWith("scroll up") -> if (NexusAccessibilityService.scroll(false)) "Scrolled up." else "Stopped: scroll failed."
                     lower == "back" || lower == "go back" || lower == "press back" -> if (NexusAccessibilityService.back()) "Went back." else "Stopped: Back failed."
                     lower == "home" || lower == "go home" -> if (NexusAccessibilityService.home()) "Went home." else "Stopped: Home failed."
+                    Regex("(?i)^type (.+) into (?:the )?(.+)$").matches(step) -> {
+                        val match = Regex("(?i)^type (.+) into (?:the )?(.+)$").matchEntire(step)!!
+                        val value = match.groupValues[1].trim().trim('"', '\'')
+                        val field = match.groupValues[2].trim()
+                        if (NexusAccessibilityService.typeTextInto(field, value)) "Entered text into $field."
+                        else "Stopped: couldn't find editable field $field."
+                    }
                     lower.startsWith("type ") -> if (NexusAccessibilityService.typeText(step.substring(5).trim())) "Entered text." else "Stopped: no focused text field."
                     else -> "Stopped: unsupported action '$step'."
                 }
