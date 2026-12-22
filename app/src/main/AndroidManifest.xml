@@ -12,7 +12,7 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="NEXUS Mobile Agent"
+        android:label="OPTIMUS Mobile Agent"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
