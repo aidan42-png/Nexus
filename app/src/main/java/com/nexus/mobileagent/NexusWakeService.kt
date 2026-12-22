@@ -90,7 +90,7 @@ class NexusWakeService : Service() {
                             .takeIf { wakeIndex == 0 || words.size > 1 }
                         else null
                     }
-                    if (wakeCommand != null) {
+                    if (!wakeCommand.isNullOrBlank()) {
                         notifyWake(wakeCommand)
                         stopListening()
                         stopSelf()
@@ -118,20 +118,27 @@ class NexusWakeService : Service() {
     }
 
     private fun notifyWake(command: String) {
+        // Try to bring NEXUS directly to the foreground and execute the words
+        // captured after the wake phrase. Android may block background launches;
+        // in that case retain a notification as a system-approved fallback.
         val open = Intent(this, MainActivity::class.java)
             .putExtra("nexus_wake_detected", true)
             .putExtra("nexus_voice_command", command)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pending = PendingIntent.getActivity(this, 802, open,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "nexus_wake_alerts")
-            else @Suppress("DEPRECATION") Notification.Builder(this)
-        val notification = builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("NEXUS heard you")
-            .setContentText(if (command.isBlank()) "Tap to give NEXUS a voice command." else "Tap to run: $command")
-            .setContentIntent(pending).setAutoCancel(true)
-            .setPriority(Notification.PRIORITY_HIGH).build()
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(802, notification)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        try {
+            startActivity(open)
+        } catch (_: Exception) {
+            val pending = PendingIntent.getActivity(this, 802, open,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "nexus_wake_alerts")
+                else @Suppress("DEPRECATION") Notification.Builder(this)
+            val notification = builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("NEXUS heard you")
+                .setContentText("Tap to run: $command")
+                .setContentIntent(pending).setAutoCancel(true)
+                .setPriority(Notification.PRIORITY_HIGH).build()
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(802, notification)
+        }
     }
 
     private fun makeListeningNotification(): Notification {
