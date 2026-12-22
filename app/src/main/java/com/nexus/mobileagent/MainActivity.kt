@@ -204,8 +204,15 @@ class MainActivity : Activity() {
     }
 
     private fun runCommand() {
-        val raw = command.text.toString().trim()
-        if (raw.isEmpty()) return
+        val entered = command.text.toString().trim()
+        if (entered.isEmpty()) return
+        // Remove the wake word whether it came from the wake listener or the Voice button.
+        val raw = entered.replace(Regex("""(?i)^\s*nexus\b[,:;.!?\s-]*"""), "").trim()
+        if (raw.isEmpty()) {
+            command.setText("")
+            reply("NEXUS: I'm awake. What would you like me to do?")
+            return
+        }
         command.setText("")
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(command.windowToken, 0)
@@ -257,8 +264,11 @@ class MainActivity : Activity() {
     }
 
     private fun splitMultiStepCommand(raw: String): List<String> {
+        val withoutWakeWord = raw.trim().replace(Regex("""(?i)^\s*nexus\b[,:;.!?\s-]*"""), "").trim()
         val separator = Regex("(?i),\\s*(?:and\\s+)?|\\s+then\\s+|\\s+and\\s+(?=(?:open|launch|search|tap|click|scroll|go|press|like|subscribe|type)\\b)")
-        return raw.split(separator).map { it.trim().trimEnd('.', ' ') }.filter { it.isNotBlank() }
+        return withoutWakeWord.split(separator)
+            .map { it.trim().replace(Regex("""(?i)^nexus\b[,:;.!?\s-]*"""), "").trim().trimEnd('.', ' ') }
+            .filter { it.isNotBlank() }
     }
 
     private fun executeMultiStepCommand(steps: List<String>) {
