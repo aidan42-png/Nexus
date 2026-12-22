@@ -301,11 +301,13 @@ class MainActivity : Activity() {
     private suspend fun executeSearchCommand(raw: String): String {
         val inMatch = Regex("^search (.+?) in (.+)$", RegexOption.IGNORE_CASE).matchEntire(raw.trim())
         val forMatch = Regex("^search (.+?) for (.+)$", RegexOption.IGNORE_CASE).matchEntire(raw.trim())
+        val simpleForMatch = Regex("^search for (.+)$", RegexOption.IGNORE_CASE).matchEntire(raw.trim())
         val appName: String?
         val query: String
         when {
             inMatch != null -> { query = inMatch.groupValues[1].trim(); appName = inMatch.groupValues[2].trim() }
             forMatch != null -> { appName = forMatch.groupValues[1].trim(); query = forMatch.groupValues[2].trim() }
+            simpleForMatch != null -> { appName = null; query = simpleForMatch.groupValues[1].trim() }
             else -> { appName = null; query = raw.trim().removePrefix("search").trim() }
         }
         if (query.isBlank()) return "Stopped: search query is empty."
